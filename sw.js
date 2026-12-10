@@ -1,8 +1,8 @@
 // Service worker de Sudoku Coach : fonctionne hors ligne.
 // Réseau d'abord (pour recevoir les mises à jour), cache en secours.
 // Pour forcer une mise à jour chez tout le monde, change le numéro de version ci-dessous.
-const VERSION = "sudoku-coach-v1";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
+const VERSION = "sudoku-coach-v2";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png", "./icon-maskable-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
