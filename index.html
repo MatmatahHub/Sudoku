@@ -316,6 +316,7 @@ return null}
 
 /* ---------- état ---------- */
 function getCI(){var n=!ci,i;if(n)ci=[];for(i=0;i<81;i++){var m=val[i]?0:cmask(val,i);ci[i]=n?m:(ci[i]&m)}return ci}
+function hintC(){var B=getCI(),C=[];for(var i=0;i<81;i++)C[i]=val[i]?0:(nt[i]?B[i]&nt[i]:B[i]);return C}
 function applyEl(e){e.forEach(function(x){ci[x[0]]&=~(1<<x[1])})}
 function counts(){var c=[0,0,0,0,0,0,0,0,0,0];for(var i=0;i<81;i++)if(val[i])c[val[i]]++;return c}
 function score(){return Math.max(0,100-10*hintsUsed-12*errors)}
@@ -350,7 +351,7 @@ var inPat=advPat.indexOf(i)>=0,inEl=!!advEl[i];
 if(hu.indexOf(i)>=0)cl+=" hu";if(i===hc||inPat)cl+=" hc";else if(inEl)cl+=" hu";
 var inner="";
 if(val[i])inner=val[i];
-else if(inPat||inEl)inner=grid(ci[i],(function(ii,pp,ee){return function(d){return ee&&advEl[ii].indexOf(d)>=0?"x":(pp&&dig.indexOf(d)>=0?"k":"")}})(i,inPat,inEl));
+else if(inPat||inEl)inner=grid(hint.C?hint.C[i]:ci[i],(function(ii,pp,ee){return function(d){return ee&&advEl[ii].indexOf(d)>=0?"x":(pp&&dig.indexOf(d)>=0?"k":"")}})(i,inPat,inEl));
 else if(nt[i])inner=grid(nt[i],sv?function(d){return d===sv?"h":""}:null);
 h+='<button class="'+cl+'" data-i="'+i+'" role="gridcell" aria-label="Ligne '+(r+1)+', colonne '+(c+1)+'">'+inner+"</button>"}
 b.innerHTML=h;$("#notes").setAttribute("aria-pressed",notesOn);
@@ -397,29 +398,32 @@ $("#stats").innerHTML=h}
 /* ---------- indices ---------- */
 function findHint(){
 for(var i=0;i<81;i++)if(val[i]&&val[i]!==sol[i])return {t:"err",cell:i};
+var HC=hintC();for(i=0;i<81;i++)if(!val[i]&&nt[i]&&!(HC[i]&(1<<sol[i])))return {t:"nerr",cell:i,d:sol[i]};
 var C=[];for(i=0;i<81;i++)C[i]=val[i]?[]:cands(val,i);
 var sets=[["boîte",boxes],["ligne",rows],["colonne",cols]];
 for(var s=0;s<3;s++)for(var u=0;u<9;u++){var un=sets[s][1][u];for(var d=1;d<10;d++){
 if(un.some(function(j){return val[j]===d}))continue;
 var p=un.filter(function(j){return C[j].indexOf(d)>=0});if(p.length===1)return {t:"hid",cell:p[0],d:d,unit:un,name:sets[s][0]}}}
 for(i=0;i<81;i++)if(C[i].length===1)return {t:"nak",cell:i,d:C[i][0]};
-var st=find(getCI());if(!st)return null;if(st.place)return {t:'nak',cell:st.place[0],d:st.place[1]};return {t:'adv',cell:st.pat[0],st:st}}
+var st=find(HC);if(!st)return null;if(st.place)return {t:'nak',cell:st.place[0],d:st.place[1]};return {t:'adv',cell:st.pat[0],st:st,C:HC}}
 function doHint(){if(done||paused)return;
 if(!hint){var h;
-if(train){getCI();h={t:"adv",cell:train.st.pat[0],st:train.st};trainHinted=true}
+if(train){h={t:"adv",cell:train.st.pat[0],st:train.st,C:hintC()};trainHinted=true}
 else h=findHint();
 if(!h){var bi=-1,bn=10;for(var q=0;q<81;q++)if(!val[q]){var nc=cands(val,q).length;if(nc<bn){bn=nc;bi=q}}
 if(bi<0)return;h={t:"res",cell:bi,d:sol[bi]}}
-hintsUsed++;if(h.t!=="err"&&h.t!=="res")bump(h.t==="adv"?(h.st.key||"align"):h.t,"h");
+hintsUsed++;if(h.t!=="err"&&h.t!=="res"&&h.t!=="nerr")bump(h.t==="adv"?(h.st.key||"align"):h.t,"h");
 hint=h;sel=h.cell;
 if(h.t==="err"){hint.show="cell";say("Une erreur s’est glissée dans la grille : cette case est incorrecte. Appuie encore sur Indice pour l’effacer.")}
 else if(h.t==="adv"){hint.show="adv";say(h.st.txt+" Les candidats en rouge sont à retirer. Appuie encore sur Indice pour les retirer des notes.")}
+else if(h.t==="nerr"){hint.show="cell";say("Dans cette case, tes notes ne contiennent plus la bonne réponse : un chiffre a été retiré par erreur. Appuie encore sur Indice pour le remettre.")}
 else if(h.t==="res"){hint.show="cell";say("Aucune technique de l’appli ne s’applique ici : cette grille demande des raisonnements plus poussés (chaînes, forcing). Indice de secours : appuie encore sur Indice pour révéler cette case.")}
 else if(h.t==="hid"){hint.show="unit";say("Singleton caché : dans cette "+h.name+", un chiffre n’a qu’une seule case possible. Lequel ? Appuie encore sur Indice pour la réponse.")}
 else{hint.show="cell";say("Singleton nu : cette case n’a plus qu’un candidat. Élimine les chiffres de sa ligne, sa colonne et sa boîte. Appuie encore sur Indice pour la réponse.")}
 render();return}
 var h2=hint;snap();
-if(h2.t==="adv"){getCI();applyEl(h2.st.elim);for(var q=0;q<81;q++)nt[q]=val[q]?0:ci[q];say("Notes mises à jour ("+h2.st.res+"). Cherche maintenant les cases à un seul candidat.");hint=null;checkTrain();render();return}
+if(h2.t==="adv"){getCI();var HC2=h2.C||ci;h2.st.elim.forEach(function(x){if(!nt[x[0]])nt[x[0]]=HC2[x[0]];nt[x[0]]&=~(1<<x[1])});applyEl(h2.st.elim);say("Notes mises à jour ("+h2.st.res+"). Cherche maintenant les cases à un seul candidat.");hint=null;checkTrain();render();return}
+if(h2.t==="nerr"){nt[h2.cell]|=1<<h2.d;say("Candidat remis dans la case : le "+h2.d+". Vérifie pourquoi tu l’avais retiré.");hint=null;render();return}
 if(h2.t==="err"){val[h2.cell]=0;say("Case effacée. Vérifie les chiffres voisins pour comprendre l’erreur.")}
 else{val[h2.cell]=h2.d;nt[h2.cell]=0;peers(h2.cell).forEach(function(j){nt[j]&=~(1<<h2.d)});
 say(h2.t==="hid"?"Le "+h2.d+" ne peut aller qu’ici dans cette "+h2.name+".":h2.t==="res"?"Case révélée : le "+h2.d+". Relance Auto-notes et cherche la suite.":"Le "+h2.d+" est le seul candidat de cette case.");check()}
