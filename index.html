@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Sudoku Coach</title>
+<meta name="claude:search" content="Appli de sudoku en français pour apprendre et progresser. Grilles de facile à expert, notes au crayon, indices qui montrent le motif réel (singletons, paires, X-Wing, XY-Wing, Swordfish), entraînement technique par technique, statistiques par technique, score de logique, sauvegarde automatique, pause, rétablir, mode chiffre d’abord et limite d’erreurs.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#3b4bd6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sudoku Coach">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{--bg:#f1f4f0;--card:#fff;--ink:#1d2a2f;--mut:#6b7a80;--line:#c9d2cf;--thick:#1d2a2f;--acc:#3b4bd6;--sel:#cfd6ff;--peer:#e6eae7;--same:#bfc9ff;--err:#d6453b;--errbg:#fbdad6;--hint:#f6c453;--hintbg:#fdf0c9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12171a;--card:#1b2226;--ink:#e6ecea;--mut:#93a3a8;--line:#3a474c;--thick:#aab8bc;--acc:#8e9bff;--sel:#34408f;--peer:#232c30;--same:#3d4aa3;--err:#ff7b70;--errbg:#4a2622;--hint:#e0a92c;--hintbg:#4a3d17}}
+:root[data-theme="dark"]{--bg:#12171a;--card:#1b2226;--ink:#e6ecea;--mut:#93a3a8;--line:#3a474c;--thick:#aab8bc;--acc:#8e9bff;--sel:#34408f;--peer:#232c30;--same:#3d4aa3;--err:#ff7b70;--errbg:#4a2622;--hint:#e0a92c;--hintbg:#4a3d17}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:460px;margin:0 auto;padding:10px 12px 28px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+h1{font:700 22px/1.2 Georgia,"Times New Roman",serif;margin:0}
+.hr{display:flex;align-items:center;gap:10px}
+#timer{font-variant-numeric:tabular-nums;color:var(--mut);font-size:18px}
+#errs{font-size:14px;color:var(--mut)}#errs.bad{color:var(--err)}
+#pause{min-height:34px;padding:2px 10px}
+.tabs{display:flex;gap:6px;margin:6px 0 10px}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:42px}
+button:active{transform:scale(.97)}button:disabled{opacity:.4}
+button:focus-visible,select:focus-visible,.c:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.tabs button{flex:1}.tabs button[aria-pressed="true"]{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.bar{display:flex;gap:6px;margin-bottom:6px}.bar select{flex:1;min-width:0}
+#info{color:var(--mut);font-size:14px;margin:0 0 8px;min-height:20px}
+#bw{position:relative}
+#board{display:grid;grid-template-columns:repeat(9,1fr);width:100%;aspect-ratio:1;border:2px solid var(--thick);border-radius:6px;overflow:hidden;background:var(--card);touch-action:manipulation}
+#pauseov{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;background:var(--card);border:2px solid var(--thick);border-radius:6px;color:var(--mut)}
+.c{position:relative;display:flex;align-items:center;justify-content:center;border:0;border-radius:0;padding:0;min-height:0;background:var(--card);border-right:1px solid var(--line);border-bottom:1px solid var(--line);font-size:clamp(20px,6.4vw,30px);color:var(--acc);cursor:pointer}
+.c.bR{border-right:2px solid var(--thick)}.c.bB{border-bottom:2px solid var(--thick)}
+.c.g{color:var(--ink);font-weight:700}
+.c.p{background:var(--peer)}.c.s{background:var(--same)}.c.sel{background:var(--sel)}
+.c.e{background:var(--errbg);color:var(--err)}
+.c.hu{background:var(--hintbg)}.c.hc{background:var(--hint);color:#1d2a2f}
+.n{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;font-size:clamp(8px,2.4vw,11px);color:var(--mut);line-height:1;padding:1px}
+.n i{font-style:normal;display:flex;align-items:center;justify-content:center}
+.n i.k{color:var(--ink);font-weight:700}
+.n i.h{background:var(--same);color:var(--ink);font-weight:700;border-radius:3px}
+.n i.x{background:var(--err);color:var(--bg);font-weight:700;border-radius:3px}
+#msg{min-height:52px;margin:10px 0 6px;padding:8px 10px;border-left:4px solid var(--hint);background:var(--card);border-radius:6px;font-size:15px}
+#msg.win{border-left-color:var(--acc)}#msg.lost{border-left-color:var(--err)}
+.tools,#pad{display:grid;gap:6px;margin-bottom:8px}.tools{grid-template-columns:repeat(5,1fr)}.tools button{padding:8px 2px;font-size:13px}
+@media (max-width:380px){.tools button{font-size:11.5px}}
+#pad{grid-template-columns:repeat(5,1fr)}#pad button{font-size:22px;padding:10px 0;font-family:Georgia,serif}
+#notes[aria-pressed="true"]{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#pad button.lit{border:2px solid var(--acc);background:var(--sel)}
+#pad button.noted,#pad button.armed{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+#pad button.rm{background:var(--errbg);color:var(--err);border:2px solid var(--err);text-decoration:line-through}
+#pad button.full{opacity:.3}
+#legend{color:var(--mut);font-size:13px;margin:0 0 8px}
+label{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14px;min-height:28px}
+h2{font:700 18px Georgia,serif;margin:16px 0 4px}p{margin:4px 0}
+.card{background:var(--card);border-radius:10px;padding:4px 12px 10px;margin-bottom:10px}
+.tr{min-height:36px;padding:4px 12px;font-size:14px;margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Sudoku Coach</h1><div class="hr"><span id="errs"></span><span id="timer" aria-label="Temps">00:00</span><button id="pause">Pause</button></div></header>
+<div class="tabs"><button id="tp" aria-pressed="true">Jouer</button><button id="tl" aria-pressed="false">Apprendre</button></div>
+
+<section id="play">
+<div class="bar"><select id="lvl" aria-label="Niveau ou entraînement">
+<optgroup label="Parties"><option value="42">Facile</option><option value="34">Moyen</option><option value="28">Difficile</option><option value="0">Très difficile</option><option value="e">Expert</option><option value="x">Légendaire</option></optgroup>
+<optgroup id="tropt" label="Entraînement"></optgroup>
+</select><button id="new">Nouvelle grille</button></div>
+<p id="info"></p>
+<div id="bw">
+<div id="board" role="grid" aria-label="Grille de sudoku"></div>
+<div id="pauseov" hidden><span>Partie en pause</span><button id="resume">Reprendre</button></div>
+</div>
+<div id="msg" aria-live="polite">Touche une case, puis un chiffre. Besoin d’aide ? Utilise Indice.</div>
+<div class="tools"><button id="undo">↶ Annuler</button><button id="redo">↷ Rétablir</button><button id="notes" aria-pressed="false">Notes</button><button id="auto">Auto-notes</button><button id="hint">Indice</button></div>
+<div id="pad"></div>
+<p id="legend" hidden>Contour : chiffre possible. Plein : déjà noté. Rouge barré : noté mais impossible, tu peux le retirer.</p>
+<label><input type="checkbox" id="cand" checked> Surligner les chiffres possibles</label>
+<label><input type="checkbox" id="chk" checked> Montrer les erreurs</label>
+<label><input type="checkbox" id="dfirst"> Chiffre d’abord (choisis un chiffre, puis touche les cases)</label>
+<label><input type="checkbox" id="limit"> Limite de 3 erreurs</label>
+</section>
+
+<section id="learn" hidden>
+<h2>Ta méthode, du simple à l’expert</h2>
+<div class="card">
+<h2>1. Balayer</h2><p>Choisis un chiffre et regarde, boîte par boîte, où il peut encore aller. Les lignes et colonnes où il est déjà présent sont éliminées.</p>
+<h2>2. Singleton nu</h2><p>Une case n’a plus qu’un seul candidat, parce que tous les autres chiffres sont déjà dans sa ligne, sa colonne ou sa boîte.</p>
+<h2>3. Singleton caché</h2><p>Dans une ligne, une colonne ou une boîte, un chiffre n’a qu’une seule case possible. Cette case est la sienne, même si elle a d’autres candidats.</p>
+<div id="techs"></div>
+</div>
+<h2>Conseils</h2>
+<div class="card"><p>Remplis d’abord les notes avec Auto-notes, puis cherche les singletons. Ne devine jamais : une grille bien posée a toujours une déduction logique.</p><p>Utilise Indice en deux temps : le premier appui montre le motif (cases en jaune, candidats à retirer en rouge), le second applique le résultat.</p><p>En entraînement, les notes sont déjà remplies : repère la technique et retire les candidats qu’elle élimine.</p></div>
+<h2>Progression</h2>
+<div class="card" id="stats"></div>
+</section>
+</main>
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var val,sol,giv,nt,ci=null,sel=-1,notesOn=false,hist=[],rdo=[],hint=null,secs=0,tmr=null,done=false,paused=false,armed=0;
+var lvlName="Facile",errors=0,hintsUsed=0,puzTier=1,train=null,trainHinted=false;
+var TECH=[
+{k:"align",n:"Alignement",f:alignS,d:"Dans une boîte, si un chiffre n’est possible que sur une seule ligne (ou colonne), retire-le du reste de cette ligne en dehors de la boîte. Dans l’autre sens : un chiffre confiné à une boîte dans une ligne est retiré du reste de la boîte."},
+{k:"pair",n:"Paire nue",f:function(C){return nakedS(2,C)},d:"Deux cases d’une même zone ont exactement les deux mêmes candidats, par exemple 3 et 7. Ces deux chiffres leur sont réservés : retire-les des autres cases de la zone."},
+{k:"hpair",n:"Paire cachée",f:function(C){return hiddenS(2,C)},d:"Dans une zone, deux chiffres n’ont que les deux mêmes cases possibles. Ces deux cases leur sont réservées : retire tous leurs autres candidats."},
+{k:"triple",n:"Triplet nu",f:function(C){return nakedS(3,C)},d:"Trois cases d’une zone ne contiennent, à elles trois, que trois chiffres (par exemple 2/5, 5/8 et 2/5/8). Ces trois chiffres sont exclus des autres cases de la zone."},
+{k:"htriple",n:"Triplet caché",f:function(C){return hiddenS(3,C)},d:"Dans une zone, trois chiffres ne peuvent aller que dans les trois mêmes cases. Retire les autres candidats de ces trois cases."},
+{k:"xwing",n:"X-Wing",f:function(C){return fishS(2,C)},d:"Un chiffre n’a que deux places dans deux lignes, sur les deux mêmes colonnes. Il occupera deux coins opposés du rectangle : retire-le du reste de ces deux colonnes (et inversement lignes/colonnes)."},
+{k:"ur",n:"Rectangle unique",f:urS,d:"Quatre cases en rectangle, sur deux boîtes. Si trois ne contiennent que la même paire (A/B), la quatrième ne peut valoir ni A ni B, sinon la grille aurait deux solutions. Retire A et B de la quatrième case."},
+{k:"sky",n:"Skyscraper",f:skyS,d:"Un chiffre n’a que deux places dans deux lignes. Deux de ces places sont dans la même colonne (la base), les deux autres sont décalées (le toit). Une case du toit vaut forcément ce chiffre : retire-le des cases qui voient les deux cases du toit."},
+{k:"kite",n:"Cerf-volant",f:kiteS,d:"Un chiffre n’a que deux places dans une ligne et deux dans une colonne, et une place de chacune est dans la même boîte. Une des deux autres extrémités vaut forcément ce chiffre : retire-le des cases qui voient les deux."},
+{k:"xywing",n:"XY-Wing",f:xyw,d:"Une case pivot a deux candidats (A/B). Deux cases qu’elle voit ont (A/C) et (B/C). Quel que soit le choix du pivot, C ira dans une des pinces : retire C des cases qui voient les deux pinces."},
+{k:"xyz",n:"XYZ-Wing",f:xyzS,d:"Un pivot à trois candidats (X/Y/Z) voit deux pinces (X/Z) et (Y/Z). Z est forcément dans l’une des trois cases : retire Z des cases qui voient le pivot et les deux pinces."},
+{k:"wwing",n:"W-Wing",f:wwS,d:"Deux cases qui ne se voient pas ont la même paire (X/Y). Si X n’a que deux places dans une zone et que chacune voit une des deux cases, alors l’une des deux vaut Y : retire Y des cases qui voient les deux."},
+{k:"sword",n:"Swordfish",f:function(C){return fishS(3,C)},d:"Comme le X-Wing, sur trois lignes et trois colonnes : un chiffre confiné à trois colonnes dans trois lignes est retiré du reste de ces colonnes."},
+{k:"xchain",n:"X-Chain",f:xChainS,d:"Sur un seul chiffre, enchaîne liens forts (zone où il n’a que deux places) et liens faibles (cases qui se voient). Si la chaîne commence et finit par un lien fort, une extrémité vaut forcément ce chiffre : retire-le des cases qui voient les deux bouts."},
+{k:"xychain",n:"XY-Chain",f:xyChainS,d:"Une suite de cases à deux candidats qui se voient et se passent un chiffre. Si le chiffre « libre » au début et à la fin est le même (Z), une des extrémités vaut Z : retire-le des cases qui voient les deux bouts."}];
+var TN={nak:"Singleton nu",hid:"Singleton caché"},TIER={},TIERN={0:"au-delà des techniques de l’appli (chaînes longues, forcing)",1:"singletons"},DEF={};
+TECH.forEach(function(t,i){TN[t.k]=t.n;TIER[t.k]=i+2;TIERN[i+2]=t.n;DEF[t.k]=t.d});
+var rows=[],cols=[],boxes=[];
+for(var a=0;a<9;a++){rows.push([]);cols.push([]);boxes.push([])}
+for(var i=0;i<81;i++){var r=(i/9)|0,c=i%9;rows[r].push(i);cols[c].push(i);boxes[(r/3|0)*3+(c/3|0)].push(i)}
+function peers(i){var r=(i/9)|0,c=i%9,b=(r/3|0)*3+(c/3|0);return rows[r].concat(cols[c],boxes[b]).filter(function(j){return j!==i})}
+function cands(b,i){var r=(i/9)|0,c=i%9,br=r-r%3,bc=c-c%3,m=0,o=[];
+for(var k=0;k<9;k++){m|=1<<b[r*9+k];m|=1<<b[k*9+c];m|=1<<b[(br+((k/3)|0))*9+bc+k%3]}
+for(var v=1;v<10;v++)if(!(m&(1<<v)))o.push(v);return o}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=(Math.random()*(i+1))|0,t=a[i];a[i]=a[j];a[j]=t}return a}
+function pick(b){var best=-1,bc=null,bn=10;for(var i=0;i<81;i++)if(!b[i]){var c=cands(b,i);if(c.length<bn){bn=c.length;best=i;bc=c;if(bn<2)break}}return [best,bc]}
+function fill(b){var p=pick(b),i=p[0];if(i<0)return true;var cs=shuffle(p[1]);for(var k=0;k<cs.length;k++){b[i]=cs[k];if(fill(b))return true}b[i]=0;return false}
+function count(b,lim){var p=pick(b),i=p[0];if(i<0)return 1;var t=0,cs=p[1];for(var k=0;k<cs.length;k++){b[i]=cs[k];t+=count(b,lim-t);if(t>=lim){b[i]=0;return t}}b[i]=0;return t}
+/* Grilles réputées parmi les plus dures jamais publiées (solution unique vérifiée).
+   Chaque partie applique une transformation aléatoire (chiffres renommés, lignes, colonnes,
+   bandes et piles permutées, transposition) : même difficulté, grille différente à chaque fois. */
+var HARD=[["800000000003600000070090200050007000000045700000100030001000068008500010090000400","la grille d’Arto Inkala (2012), présentée comme la plus dure du monde"],
+["100007090030020008009600500005300900010080002600004000300000010040000007007000300","AI Escargot (Arto Inkala, 2006)"],
+["100000002090400050006000700050903000000070000000850040700000600030009080002000001","une des grilles les plus dures connues"],
+["000000039000001005003050800008090006070002000100400000009080050020000600400700000","une des grilles les plus dures connues"],
+["000000012000000003002300400001800005060070800000009000008500000900040500470006000","une des grilles les plus dures connues"]];
+var lastHard=-1,hardName="";
+function iso(){function p3(){return shuffle([0,1,2])}var R=[],Cc=[];p3().forEach(function(b){p3().forEach(function(r){R.push(b*3+r)})});p3().forEach(function(s){p3().forEach(function(c){Cc.push(s*3+c)})});
+var dg=[0].concat(shuffle([1,2,3,4,5,6,7,8,9])),tr=Math.random()<.5;
+return function(g){var o=[];for(var r=0;r<9;r++)for(var c=0;c<9;c++){var v=tr?g[Cc[c]*9+R[r]]:g[R[r]*9+Cc[c]];o.push(dg[v])}return o}}
+function makeHard(){var k;do{k=(Math.random()*HARD.length)|0}while(k===lastHard&&HARD.length>1);lastHard=k;
+var p=HARD[k][0].split("").map(Number),s=p.slice();fill(s);var m=iso();return {p:m(p),s:m(s),name:HARD[k][1]}}
+/* Grilles générées résolubles uniquement avec les techniques de l'appli.
+   min/max : palier de technique exigé ; budget : temps passé à chercher la grille la plus riche. */
+function makeAdv(min,max,budget){var best=null,bs=-1,fb=null,fbt=-1,o,t0=Date.now();
+while(Date.now()-t0<9000){o=mk1(0);var r=logic(o.p);if(!r.ok)continue;
+if(r.tier>=min&&r.tier<=max){var sc=Math.min(r.adv,12)+Math.random()*3;if(sc>bs){bs=sc;best=o}if(!budget||Date.now()-t0>budget)break}
+else if(r.tier>fbt){fbt=r.tier;fb=o}}
+return best||fb||o}
+function mk1(clues){var s=[];for(var i=0;i<81;i++)s.push(0);fill(s);var p=s.slice(),n=81,idx=shuffle(s.map(function(_,i){return i}));
+for(var k=0;k<81&&n>clues;k++){var j=idx[k],v=p[j];p[j]=0;if(count(p.slice(),2)!==1)p[j]=v;else n--}return {p:p,s:s}}
+function fmt(t){var m=(t/60)|0,s=t%60;return (m<10?"0":"")+m+":"+(s<10?"0":"")+s}
+function say(t,cls){var m=$("#msg");m.textContent=t;m.className=cls||""}
+
+/* ---------- stockage ---------- */
+function load(){try{return JSON.parse(localStorage.getItem("sudoku-coach")||"{}")}catch(e){return {}}}
+function save(o){try{localStorage.setItem("sudoku-coach",JSON.stringify(o))}catch(e){}}
+function bump(k,f){var b=load();b.tech=b.tech||{};var t=b.tech[k]=b.tech[k]||{h:0,t:0,ta:0};t[f]=(t[f]||0)+1;save(b)}
+function persist(){if(!val||done)return;try{localStorage.setItem("sudoku-coach-game",JSON.stringify({sol:sol,val:val,giv:giv,nt:nt,ci:ci,hist:hist.slice(-40),secs:secs,errors:errors,hu:hintsUsed,lv:$("#lvl").value,ln:lvlName,pt:puzTier,tr:train,th:trainHinted,hn:hardName}))}catch(e){}}
+function clearSave(){try{localStorage.removeItem("sudoku-coach-game")}catch(e){}}
+function okArr(x){return Array.isArray(x)&&x.length===81}
+function restore(){var g;try{g=JSON.parse(localStorage.getItem("sudoku-coach-game")||"null")}catch(e){g=null}
+if(!g||!okArr(g.sol)||!okArr(g.val)||!okArr(g.giv)||!okArr(g.nt))return false;
+sol=g.sol;val=g.val;giv=g.giv;nt=g.nt;ci=okArr(g.ci)?g.ci:null;hist=Array.isArray(g.hist)?g.hist:[];rdo=[];
+secs=+g.secs||0;errors=+g.errors||0;hintsUsed=+g.hu||0;lvlName=g.ln||"Facile";puzTier=g.pt==null?1:g.pt;train=g.tr||null;trainHinted=!!g.th;hardName=g.hn||"";
+if(g.lv&&$("#lvl").querySelector('option[value="'+g.lv+'"]'))$("#lvl").value=g.lv;
+sel=-1;hint=null;done=false;paused=false;armed=0;startTimer();showInfo();$("#timer").textContent=fmt(secs);
+say("Partie reprise : tu peux continuer où tu t’étais arrêté.");render();return true}
+var ST={};try{ST=JSON.parse(localStorage.getItem("sudoku-coach-set")||"{}")||{}}catch(e){ST={}}
+var SETS=["cand","chk","dfirst","limit"];
+SETS.forEach(function(id){if(typeof ST[id]==="boolean")$("#"+id).checked=ST[id]});
+function saveSet(){var o={};SETS.forEach(function(id){o[id]=$("#"+id).checked});try{localStorage.setItem("sudoku-coach-set",JSON.stringify(o))}catch(e){}}
+
+/* ---------- moteur logique ---------- */
+var U=rows.concat(cols,boxes),PB=[];
+for(var i0=0;i0<81;i0++){PB[i0]=[];peers(i0).forEach(function(j){PB[i0][j]=1})}
+function cmask(b,i){var r=(i/9)|0,c=i%9,br=r-r%3,bc=c-c%3,m=0;for(var k=0;k<9;k++){m|=1<<b[r*9+k];m|=1<<b[k*9+c];m|=1<<b[(br+((k/3)|0))*9+bc+k%3]}return (~m)&1022}
+function bm(m){var o=[];for(var d=1;d<10;d++)if(m&(1<<d))o.push(d);return o}
+function lc(i){return 'L'+((i/9|0)+1)+'C'+(i%9+1)}
+function el(C,l,d){var e=[];l.forEach(function(j){if(C[j]&(1<<d))e.push([j,d])});return e}
+function mkS(pat,e,txt,dig){return e.length?{pat:pat,elim:e,txt:txt,dig:dig||[],res:'retrait de '+e.map(function(x){return x[1]+' en '+lc(x[0])}).join(', ')}:null}
+function zn(u){return u<9?'la ligne '+(u+1):u<18?'la colonne '+(u-8):'la boîte '+(u-17)}
+function pc(m){var n=0;while(m){m&=m-1;n++}return n}
+function bx(j){return (((j/9)|0)/3|0)*3+(((j%9)/3)|0)}
+var PL=[];for(var i1=0;i1<81;i1++)PL[i1]=peers(i1);
+function cmb(L,n,st,cur,cb){if(cur.length===n)return cb(cur);for(var i=st;i<L.length;i++){var r=cmb(L,n,i+1,cur.concat([L[i]]),cb);if(r)return r}return null}
+/* Alignement : chiffre confiné à l'intersection boîte / ligne ou colonne */
+function alignS(C){var d,s;
+for(var b=18;b<27;b++)for(var l=0;l<18;l++){var I=U[b].filter(function(j){return U[l].indexOf(j)>=0});if(I.length!==3)continue;
+var ln=l<9?'ligne '+(l+1):'colonne '+(l-8),bn='boîte '+(b-17);
+for(d=1;d<10;d++)for(var q=0;q<2;q++){var A=q?U[l]:U[b],Z=q?U[b]:U[l];var a=el(C,A,d).map(function(x){return x[0]});
+if(a.length<2||a.some(function(j){return I.indexOf(j)<0}))continue;
+var txt=q===0?'Alignement : dans la '+bn+', le '+d+' n’est possible que sur la '+ln+'. Il ira forcément là, donc on le retire du reste de la '+ln+'.':'Alignement : dans la '+ln+', le '+d+' n’est possible que dans la '+bn+'. On le retire du reste de la '+bn+'.';
+s=mkS(a,el(C,Z.filter(function(j){return I.indexOf(j)<0}),d),txt,[d]);if(s)return s}}
+return null}
+/* Sous-ensembles nus : n cases d'une zone qui ne contiennent que n chiffres */
+function nakedS(n,C){for(var u=0;u<27;u++){var P=U[u].filter(function(j){var k=pc(C[j]);return k>=2&&k<=n});if(P.length<n)continue;
+var s=cmb(P,n,0,[],function(cur){var m=0;cur.forEach(function(j){m|=C[j]});if(pc(m)!==n)return null;var e=[];
+U[u].forEach(function(j){if(cur.indexOf(j)<0)bm(m).forEach(function(d){if(C[j]&(1<<d))e.push([j,d])})});
+return mkS(cur,e,(n===2?'Paire nue ':'Triplet nu ')+bm(m).join('/')+' dans '+zn(u)+' : '+cur.map(function(j){return lc(j)}).join(', ')+' ne contiennent à elles '+(n===2?'deux':'trois')+' que ces chiffres, qui leur sont donc réservés. On les retire des autres cases de '+zn(u)+'.',bm(m))});
+if(s)return s}return null}
+/* Sous-ensembles cachés : n chiffres qui n'ont que les n mêmes cases dans une zone */
+function hiddenS(n,C){for(var u=0;u<27;u++){var D=[];for(var d=1;d<10;d++){var ps=U[u].filter(function(j){return C[j]&(1<<d)});if(ps.length>=2&&ps.length<=n)D.push([d,ps])}
+if(D.length<n)continue;
+var s=cmb(D,n,0,[],function(cur){var cells=[],dm=0;cur.forEach(function(x){dm|=1<<x[0];x[1].forEach(function(j){if(cells.indexOf(j)<0)cells.push(j)})});if(cells.length!==n)return null;
+var e=[];cells.forEach(function(j){bm(C[j]&~dm).forEach(function(d){e.push([j,d])})});
+return mkS(cells,e,(n===2?'Paire cachée ':'Triplet caché ')+bm(dm).join('/')+' dans '+zn(u)+' : ces chiffres ne peuvent aller que dans '+cells.map(function(j){return lc(j)}).join(', ')+'. Ces cases leur sont réservées : on retire leurs autres candidats.',bm(dm))});
+if(s)return s}return null}
+/* Poissons : X-Wing (n=2), Swordfish (n=3) */
+function fishS(n,C){for(var d=1;d<10;d++)for(var o=0;o<2;o++){var base=o?cols:rows,cov=o?rows:cols,Lq=[];
+for(var r=0;r<9;r++){var ps=[];for(var p=0;p<9;p++)if(C[base[r][p]]&(1<<d))ps.push(p);if(ps.length>1&&ps.length<=n)Lq.push([r,ps])}
+var s=cmb(Lq,n,0,[],function(cur){var u=[],bs=[],pat=[],e=[];cur.forEach(function(x){bs.push(x[0]);x[1].forEach(function(p){if(u.indexOf(p)<0)u.push(p);pat.push(base[x[0]][p])})});
+if(u.length!==n)return null;
+u.forEach(function(p){cov[p].forEach(function(j){var bi=o?j%9:(j/9|0);if(bs.indexOf(bi)<0&&(C[j]&(1<<d)))e.push([j,d])})});
+return mkS(pat,e,(n===2?'X-Wing':'Swordfish')+' sur le '+d+' : dans les '+(o?'colonnes ':'lignes ')+bs.map(function(x){return x+1}).join(', ')+', le '+d+' ne peut aller que dans les '+(o?'lignes ':'colonnes ')+u.map(function(x){return x+1}).join(', ')+'. Il y occupera '+n+' cases : on le retire du reste de ces '+(o?'lignes':'colonnes')+'.',[d])});
+if(s)return s}return null}
+/* Rectangle unique type 1 */
+function urS(C){for(var r1=0;r1<9;r1++)for(var r2=r1+1;r2<9;r2++)for(var c1=0;c1<9;c1++)for(var c2=c1+1;c2<9;c2++){
+var sb=(r1/3|0)===(r2/3|0),ss=(c1/3|0)===(c2/3|0);if(sb===ss)continue;
+var q=[r1*9+c1,r1*9+c2,r2*9+c1,r2*9+c2];if(q.some(function(j){return !C[j]}))continue;
+var bv=q.filter(function(j){return pc(C[j])===2});if(bv.length!==3)continue;
+var m=C[bv[0]];if(C[bv[1]]!==m||C[bv[2]]!==m)continue;
+var f=q.filter(function(j){return bv.indexOf(j)<0})[0];if((C[f]&m)!==m)continue;
+var ab=bm(m);
+var s=mkS(q,ab.map(function(d){return [f,d]}),'Rectangle unique '+ab.join('/')+' : '+bv.map(function(j){return lc(j)}).join(', ')+' ne contiennent que '+ab.join(' et ')+'. Si '+lc(f)+' valait aussi '+ab[0]+' ou '+ab[1]+', ces deux chiffres pourraient s’échanger dans le rectangle et la grille aurait deux solutions. On retire donc '+ab.join(' et ')+' de '+lc(f)+'.',ab);if(s)return s}
+return null}
+/* Liens forts : zones où un chiffre n'a que deux places */
+function strong(C,d,lines){var L=[];lines.forEach(function(l){var ps=l.filter(function(j){return C[j]&(1<<d)});if(ps.length===2)L.push(ps)});return L}
+function seeBoth(C,d,a,b,ex){var e=[];for(var z=0;z<81;z++)if(ex.indexOf(z)<0&&(C[z]&(1<<d))&&PB[a][z]&&PB[b][z])e.push([z,d]);return e}
+/* Skyscraper */
+function skyS(C){for(var d=1;d<10;d++)for(var o=0;o<2;o++){var L=strong(C,d,o?cols:rows);
+for(var x=0;x<L.length;x++)for(var y=x+1;y<L.length;y++)for(var a=0;a<2;a++)for(var b=0;b<2;b++){
+var A=L[x][a],B=L[y][b],ra=L[x][1-a],rb=L[y][1-b];
+var cA=o?(A/9|0):A%9,cB=o?(B/9|0):B%9,cra=o?(ra/9|0):ra%9,crb=o?(rb/9|0):rb%9;
+if(cA!==cB||cra===crb)continue;
+var s=mkS([A,B,ra,rb],seeBoth(C,d,ra,rb,[A,B,ra,rb]),'Skyscraper sur le '+d+' : le '+d+' n’a que deux places dans deux '+(o?'colonnes':'lignes')+'. La base '+lc(A)+' / '+lc(B)+' est alignée, donc une seule des deux peut valoir '+d+'. Une des cases du toit ('+lc(ra)+' ou '+lc(rb)+') vaut forcément '+d+' : on le retire des cases qui voient les deux.',[d]);if(s)return s}}
+return null}
+/* Cerf-volant (2-String Kite) */
+function kiteS(C){for(var d=1;d<10;d++){var R=strong(C,d,rows),K=strong(C,d,cols);
+for(var x=0;x<R.length;x++)for(var y=0;y<K.length;y++)for(var a=0;a<2;a++)for(var b=0;b<2;b++){
+var r1=R[x][a],r2=R[x][1-a],c1=K[y][b],c2=K[y][1-b];
+if(r1===c1||r2===c2||r1===c2||r2===c1||bx(r1)!==bx(c1)||bx(r2)===bx(r1)||bx(c2)===bx(c1))continue;
+var s=mkS([r1,r2,c1,c2],seeBoth(C,d,r2,c2,[r1,r2,c1,c2]),'Cerf-volant sur le '+d+' : le '+d+' n’a que deux places dans la ligne '+((r1/9|0)+1)+' ('+lc(r1)+', '+lc(r2)+') et dans la colonne '+(c1%9+1)+' ('+lc(c1)+', '+lc(c2)+'). '+lc(r1)+' et '+lc(c1)+' sont dans la même boîte, donc une seule peut valoir '+d+' : '+lc(r2)+' ou '+lc(c2)+' vaut '+d+'. On le retire des cases qui voient les deux.',[d]);if(s)return s}}
+return null}
+/* XY-Wing */
+function xyw(C){for(var i=0;i<81;i++){var bs=bm(C[i]);if(bs.length!==2)continue;var a=bs[0],b=bs[1];
+for(var j=0;j<81;j++){if(!PB[i][j]||bm(C[j]).length!==2)continue;var mj=bm(C[j]);if(mj.indexOf(a)<0||mj.indexOf(b)>=0)continue;var c=mj[0]===a?mj[1]:mj[0];
+for(var k=0;k<81;k++){if(k===j||!PB[i][k]||bm(C[k]).length!==2)continue;var mk2=bm(C[k]);if(mk2.indexOf(b)<0||mk2.indexOf(c)<0)continue;
+var e=[];for(var z=0;z<81;z++)if(z!==i&&PB[j][z]&&PB[k][z]&&(C[z]&(1<<c)))e.push([z,c]);
+var s=mkS([i,j,k],e,'XY-Wing : pivot '+lc(i)+' ('+a+'/'+b+'), pinces '+lc(j)+' ('+a+'/'+c+') et '+lc(k)+' ('+b+'/'+c+'). Quel que soit le choix du pivot, une des pinces vaut '+c+' : on le retire des cases qui voient les deux pinces.',[a,b,c]);if(s)return s}}}return null}
+/* XYZ-Wing */
+function xyzS(C){for(var i=0;i<81;i++){if(pc(C[i])!==3)continue;var P=[];for(var j=0;j<81;j++)if(PB[i][j]&&pc(C[j])===2&&(C[j]&C[i])===C[j])P.push(j);
+for(var x=0;x<P.length;x++)for(var y=x+1;y<P.length;y++){var p1=P[x],p2=P[y];if(C[p1]===C[p2]||(C[p1]|C[p2])!==C[i])continue;var zm=C[p1]&C[p2],z=bm(zm)[0];
+var e=[];for(var q=0;q<81;q++)if(q!==i&&q!==p1&&q!==p2&&(C[q]&zm)&&PB[i][q]&&PB[p1][q]&&PB[p2][q])e.push([q,z]);
+var s=mkS([i,p1,p2],e,'XYZ-Wing : pivot '+lc(i)+' ('+bm(C[i]).join('/')+'), pinces '+lc(p1)+' ('+bm(C[p1]).join('/')+') et '+lc(p2)+' ('+bm(C[p2]).join('/')+'). Le '+z+' est forcément dans une de ces trois cases : on le retire des cases qui voient les trois.',bm(C[i]));if(s)return s}}
+return null}
+/* W-Wing */
+function wwS(C){var B=[];for(var i=0;i<81;i++)if(pc(C[i])===2)B.push(i);
+for(var x=0;x<B.length;x++)for(var y=x+1;y<B.length;y++){var A=B[x],Bb=B[y];if(C[A]!==C[Bb]||PB[A][Bb])continue;var ds=bm(C[A]);
+for(var t=0;t<2;t++){var X=ds[t],Y=ds[1-t];
+for(var u=0;u<27;u++){var ps=el(C,U[u],X).map(function(v){return v[0]});if(ps.length!==2||ps.indexOf(A)>=0||ps.indexOf(Bb)>=0)continue;
+var p=ps[0],q=ps[1];if(!((PB[A][p]&&PB[Bb][q])||(PB[A][q]&&PB[Bb][p])))continue;
+var s=mkS([A,Bb,p,q],seeBoth(C,Y,A,Bb,[A,Bb]),'W-Wing : '+lc(A)+' et '+lc(Bb)+' contiennent '+X+'/'+Y+'. Dans '+zn(u)+', le '+X+' n’a que deux places ('+lc(p)+', '+lc(q)+'), chacune voyant une des deux cases : elles ne peuvent donc pas valoir '+X+' toutes les deux, et l’une vaut '+Y+'. On retire le '+Y+' des cases qui voient les deux.',[X,Y]);if(s)return s}}}
+return null}
+/* X-Chain : chaîne sur un seul chiffre, 3 ou 4 liens forts */
+function chainTxt(ch){var t=lc(ch[0]);for(var i=1;i<ch.length;i++)t+=(i%2?' = ':' – ')+lc(ch[i]);return t}
+function xChainS(C){for(var d=1;d<10;d++){var k=1<<d,S=[],i,res=null;for(i=0;i<81;i++)S[i]=[];
+U.forEach(function(u){var ps=u.filter(function(j){return C[j]&k});if(ps.length===2){if(S[ps[0]].indexOf(ps[1])<0)S[ps[0]].push(ps[1]);if(S[ps[1]].indexOf(ps[0])<0)S[ps[1]].push(ps[0])}});
+var dfs=function(ch){if(res)return;var last=ch[ch.length-1],ns=ch.length/2;
+if(ns>=3){var e=seeBoth(C,d,ch[0],last,ch);if(e.length){res={ch:ch.slice(),e:e};return}}
+if(ns>=4)return;
+PL[last].forEach(function(w){if(res||!(C[w]&k)||ch.indexOf(w)>=0)return;S[w].forEach(function(t){if(!res&&ch.indexOf(t)<0)dfs(ch.concat([w,t]))})})};
+for(i=0;i<81&&!res;i++)S[i].forEach(function(b){if(!res)dfs([i,b])});
+if(res){var s=mkS(res.ch,res.e,'X-Chain sur le '+d+' : '+chainTxt(res.ch)+'. Chaque « = » est un lien fort (le '+d+' n’a que deux places dans la zone), chaque « – » relie deux cases qui se voient. Une des deux extrémités vaut forcément '+d+' : on le retire des cases qui voient '+lc(res.ch[0])+' et '+lc(res.ch[res.ch.length-1])+'.',[d]);if(s)return s}}
+return null}
+/* XY-Chain : chaîne de cases à deux candidats, 4 à 6 cases */
+function xyChainS(C){var BV=[],res=null;for(var i=0;i<81;i++)if(pc(C[i])===2)BV.push(i);
+function dfs(ch,out,x){if(res)return;var last=ch[ch.length-1];
+if(ch.length>=4&&out===x){var e=seeBoth(C,x,ch[0],last,ch);if(e.length){res={ch:ch.slice(),x:x,e:e};return}}
+if(ch.length>=6)return;
+BV.forEach(function(n){if(res||ch.indexOf(n)>=0||!PB[last][n]||!(C[n]&(1<<out)))return;dfs(ch.concat([n]),bm(C[n]&~(1<<out))[0],x)})}
+for(var a=0;a<BV.length&&!res;a++){var ds=bm(C[BV[a]]);for(var t=0;t<2&&!res;t++)dfs([BV[a]],ds[1-t],ds[t])}
+if(!res)return null;
+return mkS(res.ch,res.e,'XY-Chain : '+res.ch.map(function(j){return lc(j)+' ('+bm(C[j]).join('/')+')'}).join(' → ')+'. Si la première case ne vaut pas '+res.x+', chaque case force la suivante et la dernière vaut '+res.x+'. Une des deux extrémités vaut donc '+res.x+' : on le retire des cases qui voient les deux.',[res.x])}
+function single(C){var i,u,d,cs;
+for(i=0;i<81;i++)if(C[i]&&!(C[i]&(C[i]-1)))return {tier:1,place:[i,bm(C[i])[0]]};
+for(u=0;u<27;u++)for(d=1;d<10;d++){cs=el(C,U[u],d);if(cs.length===1)return {tier:1,place:cs[0]}}
+return null}
+function find(C){var s=single(C);if(s)return s;for(var i=0;i<TECH.length;i++){s=TECH[i].f(C);if(s){s.tier=i+2;s.key=TECH[i].k;return s}}return null}
+function applyStep(v,C,s){if(s.place){var c=s.place[0],d=s.place[1];v[c]=d;C[c]=0;for(var i=0;i<81;i++)if(PB[c][i])C[i]&=~(1<<d)}else s.elim.forEach(function(x){C[x[0]]&=~(1<<x[1])})}
+function logic(v0){var v=v0.slice(),C=[],t=1,n=0,s,i;for(i=0;i<81;i++)C[i]=v[i]?0:cmask(v,i);
+var adv=0;while(n++<600&&(s=find(C))){if(s.tier>t)t=s.tier;if(s.tier>=TIER.sky)adv++;applyStep(v,C,s)}
+return {ok:v.every(function(x){return x>0}),tier:t,adv:adv}}
+function genTrain(key){var fn=null,t0=Date.now();TECH.forEach(function(t){if(t.k===key)fn=t.f});if(!fn)return null;
+while(Date.now()-t0<8000){var o=mk1(22+((Math.random()*8)|0)),v=o.p.slice(),C=[],i,n=0,s,t;
+for(i=0;i<81;i++)C[i]=v[i]?0:cmask(v,i);
+while(n++<300){s=single(C);if(s){applyStep(v,C,s);continue}
+t=fn(C);if(t){t.tier=TIER[key];t.key=key;return {v:v,s:o.s,C:C,step:t}}
+s=find(C);if(!s)break;applyStep(v,C,s)}}
+return null}
+
+/* ---------- état ---------- */
+function getCI(){var n=!ci,i;if(n)ci=[];for(i=0;i<81;i++){var m=val[i]?0:cmask(val,i);ci[i]=n?m:(ci[i]&m)}return ci}
+function applyEl(e){e.forEach(function(x){ci[x[0]]&=~(1<<x[1])})}
+function counts(){var c=[0,0,0,0,0,0,0,0,0,0];for(var i=0;i<81;i++)if(val[i])c[val[i]]++;return c}
+function score(){return Math.max(0,100-10*hintsUsed-12*errors)}
+function showInfo(){$("#info").textContent=train?"Entraînement : "+TN[train.key]+". Les notes sont remplies, retire les candidats que cette technique élimine.":lvlName+(hardName?" · d’après "+hardName:"")+" · technique la plus avancée requise : "+TIERN[puzTier]}
+function startTimer(){clearInterval(tmr);tmr=setInterval(function(){if(!done&&!paused&&!document.hidden&&!$("#play").hidden){secs++;$("#timer").textContent=fmt(secs);if(secs%5===0)persist()}},1000)}
+function newGame(){var v=$("#lvl").value,tr=v.charAt(0)==="t";
+say(tr?"Recherche d’une grille pour cette technique (jusqu’à 8 s)…":v==="e"||v==="0"?"Recherche d’une grille qui demande des techniques avancées (quelques secondes)…":"Génération de la grille…");
+setTimeout(function(){var o,g=null;
+if(tr){g=genTrain(v.slice(1));if(!g){say("Aucune grille trouvée à temps pour cette technique. Relance « Nouvelle grille » pour réessayer.");return}}
+else o=v==="x"?makeHard():v==="e"?makeAdv(TIER.xywing,99,2000):v==="0"?makeAdv(TIER.hpair,TIER.kite,0):mk1(+v);
+armed=0;errors=0;hintsUsed=0;trainHinted=false;hist=[];rdo=[];hint=null;secs=0;done=false;paused=false;sel=-1;
+if(tr){sol=g.s;val=g.v.slice();giv=val.map(function(x){return x>0});nt=g.C.slice();ci=g.C.slice();
+train={key:v.slice(1),st:g.step};lvlName="Entraînement";puzTier=0}
+else{sol=o.s;val=o.p.slice();giv=val.map(function(x){return x>0});nt=val.map(function(){return 0});ci=null;train=null;
+lvlName=$("#lvl").selectedOptions[0].text;hardName=o.name||"";var L=logic(o.p);puzTier=L.ok?L.tier:0}
+startTimer();$("#timer").textContent="00:00";showInfo();
+say(tr?"Entraînement : "+TN[train.key]+". "+DEF[train.key]+" Appuie sur Indice si tu bloques.":"C’est parti. Touche une case, puis un chiffre.");
+render()},20)}
+function grid(m,f){var h='<div class="n">';for(var d=1;d<10;d++){var on=m&(1<<d),c=on&&f?f(d):'';h+='<i'+(c?' class="'+c+'"':'')+'>'+(on?d:'')+'</i>'}return h+'</div>'}
+function render(){if(!val)return;var b=$("#board"),h="",cnt=counts();
+if(armed&&cnt[armed]>=9)armed=0;
+var sv=armed||(sel>=0?val[sel]:0),pr=sel>=0?peers(sel):[];
+var hs=hint&&hint.show,hu=hs==="unit"?hint.unit:[],hc=hs==="cell"?hint.cell:-1;
+var advPat=hs==="adv"?hint.st.pat:[],advEl={},dig=hs==="adv"?hint.st.dig:[];
+if(hs==="adv")hint.st.elim.forEach(function(x){(advEl[x[0]]=advEl[x[0]]||[]).push(x[1])});
+var chk=$("#chk").checked;
+for(var i=0;i<81;i++){var cl="c",r=(i/9)|0,c=i%9;
+if(c===2||c===5)cl+=" bR";if(r===2||r===5)cl+=" bB";if(giv[i])cl+=" g";
+if(sel>=0&&(i===sel))cl+=" sel";else if(sv&&val[i]===sv)cl+=" s";else if(pr.indexOf(i)>=0)cl+=" p";
+if(chk&&!giv[i]&&val[i]&&val[i]!==sol[i])cl+=" e";
+var inPat=advPat.indexOf(i)>=0,inEl=!!advEl[i];
+if(hu.indexOf(i)>=0)cl+=" hu";if(i===hc||inPat)cl+=" hc";else if(inEl)cl+=" hu";
+var inner="";
+if(val[i])inner=val[i];
+else if(inPat||inEl)inner=grid(ci[i],(function(ii,pp,ee){return function(d){return ee&&advEl[ii].indexOf(d)>=0?"x":(pp&&dig.indexOf(d)>=0?"k":"")}})(i,inPat,inEl));
+else if(nt[i])inner=grid(nt[i],sv?function(d){return d===sv?"h":""}:null);
+h+='<button class="'+cl+'" data-i="'+i+'" role="gridcell" aria-label="Ligne '+(r+1)+', colonne '+(c+1)+'">'+inner+"</button>"}
+b.innerHTML=h;$("#notes").setAttribute("aria-pressed",notesOn);
+$("#undo").disabled=!hist.length||done||paused;$("#redo").disabled=!rdo.length||done||paused;$("#auto").disabled=!!train||done||paused;$("#hint").disabled=done||paused;
+var lim=$("#limit").checked,eb=$("#errs");eb.textContent=lim?"Erreurs : "+errors+"/3":(errors&&chk?"Erreurs : "+errors:"");eb.className=errors?"bad":"";
+padLight(cnt);persist()}
+function padLight(cnt){var base=sel>=0&&!giv[sel]&&!val[sel]&&!done,m=base?cmask(val,sel):0,lit=base&&$("#cand").checked,nn=base&&notesOn,n=nn?nt[sel]:0,bt=$("#pad").children;
+for(var d=1;d<10;d++){var k=1<<d,ok=!!(m&k),has=!!(n&k),full=cnt[d]>=9,bd=bt[d-1];
+bd.disabled=full||done||paused;bd.classList.toggle("full",full);bd.classList.toggle("armed",armed===d);
+bd.classList.toggle("lit",!full&&lit&&ok&&!has&&armed!==d);bd.classList.toggle("noted",has&&ok);bd.classList.toggle("rm",has&&!ok)}
+bt[9].disabled=done||paused;$("#legend").hidden=!nn}
+function cur(){return [val.slice(),nt.slice(),ci?ci.slice():null]}
+function snap(){hist.push(cur());if(hist.length>300)hist.shift();rdo=[];hint=null}
+function put(d){if(sel<0||giv[sel]||done||paused)return;
+if(d&&notesOn&&val[sel])return;
+if(d&&!notesOn&&val[sel]===d)return;
+snap();
+if(d===0){val[sel]=0;nt[sel]=0}
+else if(notesOn){var had=nt[sel]&(1<<d);nt[sel]^=1<<d;
+if(had&&$("#chk").checked&&sol[sel]===d)say("Attention : le "+d+" est la bonne réponse de cette case. Remets-le dans les notes.")}
+else{val[sel]=d;nt[sel]=0;peers(sel).forEach(function(j){nt[j]&=~(1<<d)});
+if(d!==sol[sel]){errors++;if($("#limit").checked&&errors>=3){done=true;clearInterval(tmr);clearSave();say("Trois erreurs : partie perdue. Lance une nouvelle grille pour réessayer.","lost");render();return}}
+check()}
+checkTrain();render()}
+function check(){if(!val.every(function(v,i){return v===sol[i]}))return;
+done=true;clearInterval(tmr);clearSave();
+if(train){say("Grille terminée. Lance une nouvelle grille pour t’entraîner encore.","win");return}
+var best=load(),k=lvlName,rec=!best[k]||secs<best[k],sc=score(),srec=best["s:"+k]==null||sc>best["s:"+k];
+if(rec)best[k]=secs;if(srec)best["s:"+k]=sc;save(best);
+say("Bravo ! Grille résolue en "+fmt(secs)+(rec?" (record)":"")+". Score de logique : "+sc+"/100 ("+hintsUsed+" indice"+(hintsUsed>1?"s":"")+", "+errors+" erreur"+(errors>1?"s":"")+"). Technique la plus avancée requise : "+TIERN[puzTier]+".","win");stats()}
+function checkTrain(){if(!train||done)return;
+if(train.st.elim.every(function(x){return !(nt[x[0]]&(1<<x[1]))})){
+done=true;clearInterval(tmr);clearSave();bump(train.key,"t");if(!trainHinted)bump(train.key,"ta");
+say("Bravo ! Technique trouvée ("+TN[train.key]+") "+(trainHinted?"avec indice":"sans indice")+" en "+fmt(secs)+" : "+train.st.res+". Lance une nouvelle grille pour continuer.","win");stats()}}
+function stats(){var b=load(),h="<p><strong>Records</strong></p>",ks=["Facile","Moyen","Difficile","Très difficile","Expert","Légendaire"];
+ks.forEach(function(k){h+="<p>"+k+" : "+(b[k]?fmt(b[k]):"pas encore de record")+(b["s:"+k]!=null?" · meilleur score de logique "+b["s:"+k]+"/100":"")+"</p>"});
+h+="<p style=\"margin-top:10px\"><strong>Par technique</strong></p>";
+var T=b.tech||{},weak=null,wv=0;
+Object.keys(TN).forEach(function(k){var t=T[k]||{h:0,t:0,ta:0};h+="<p>"+TN[k]+" : "+t.h+" indice"+(t.h>1?"s":"")+" demandé"+(t.h>1?"s":"")+" · "+t.t+" entraînement"+(t.t>1?"s":"")+" réussi"+(t.t>1?"s":"")+" ("+t.ta+" sans indice)</p>";
+var gap=t.h-t.ta;if(gap>wv){wv=gap;weak=k}});
+h+="<p style=\"margin-top:8px\">"+(weak?"À travailler en priorité : <strong>"+TN[weak]+"</strong>.":"Joue et demande des indices : tes points faibles apparaîtront ici.")+"</p>";
+$("#stats").innerHTML=h}
+
+/* ---------- indices ---------- */
+function findHint(){
+for(var i=0;i<81;i++)if(val[i]&&val[i]!==sol[i])return {t:"err",cell:i};
+var C=[];for(i=0;i<81;i++)C[i]=val[i]?[]:cands(val,i);
+var sets=[["boîte",boxes],["ligne",rows],["colonne",cols]];
+for(var s=0;s<3;s++)for(var u=0;u<9;u++){var un=sets[s][1][u];for(var d=1;d<10;d++){
+if(un.some(function(j){return val[j]===d}))continue;
+var p=un.filter(function(j){return C[j].indexOf(d)>=0});if(p.length===1)return {t:"hid",cell:p[0],d:d,unit:un,name:sets[s][0]}}}
+for(i=0;i<81;i++)if(C[i].length===1)return {t:"nak",cell:i,d:C[i][0]};
+var st=find(getCI());if(!st)return null;if(st.place)return {t:'nak',cell:st.place[0],d:st.place[1]};return {t:'adv',cell:st.pat[0],st:st}}
+function doHint(){if(done||paused)return;
+if(!hint){var h;
+if(train){getCI();h={t:"adv",cell:train.st.pat[0],st:train.st};trainHinted=true}
+else h=findHint();
+if(!h){var bi=-1,bn=10;for(var q=0;q<81;q++)if(!val[q]){var nc=cands(val,q).length;if(nc<bn){bn=nc;bi=q}}
+if(bi<0)return;h={t:"res",cell:bi,d:sol[bi]}}
+hintsUsed++;if(h.t!=="err"&&h.t!=="res")bump(h.t==="adv"?(h.st.key||"align"):h.t,"h");
+hint=h;sel=h.cell;
+if(h.t==="err"){hint.show="cell";say("Une erreur s’est glissée dans la grille : cette case est incorrecte. Appuie encore sur Indice pour l’effacer.")}
+else if(h.t==="adv"){hint.show="adv";say(h.st.txt+" Les candidats en rouge sont à retirer. Appuie encore sur Indice pour les retirer des notes.")}
+else if(h.t==="res"){hint.show="cell";say("Aucune technique de l’appli ne s’applique ici : cette grille demande des raisonnements plus poussés (chaînes, forcing). Indice de secours : appuie encore sur Indice pour révéler cette case.")}
+else if(h.t==="hid"){hint.show="unit";say("Singleton caché : dans cette "+h.name+", un chiffre n’a qu’une seule case possible. Lequel ? Appuie encore sur Indice pour la réponse.")}
+else{hint.show="cell";say("Singleton nu : cette case n’a plus qu’un candidat. Élimine les chiffres de sa ligne, sa colonne et sa boîte. Appuie encore sur Indice pour la réponse.")}
+render();return}
+var h2=hint;snap();
+if(h2.t==="adv"){getCI();applyEl(h2.st.elim);for(var q=0;q<81;q++)nt[q]=val[q]?0:ci[q];say("Notes mises à jour ("+h2.st.res+"). Cherche maintenant les cases à un seul candidat.");hint=null;checkTrain();render();return}
+if(h2.t==="err"){val[h2.cell]=0;say("Case effacée. Vérifie les chiffres voisins pour comprendre l’erreur.")}
+else{val[h2.cell]=h2.d;nt[h2.cell]=0;peers(h2.cell).forEach(function(j){nt[j]&=~(1<<h2.d)});
+say(h2.t==="hid"?"Le "+h2.d+" ne peut aller qu’ici dans cette "+h2.name+".":h2.t==="res"?"Case révélée : le "+h2.d+". Relance Auto-notes et cherche la suite.":"Le "+h2.d+" est le seul candidat de cette case.");check()}
+hint=null;render()}
+function autoNotes(){if(done||paused||train)return;snap();for(var i=0;i<81;i++){nt[i]=0;if(!val[i])cands(val,i).forEach(function(d){nt[i]|=1<<d})}say("Notes remplies avec tous les candidats possibles. Cherche les cases à un seul candidat.");render()}
+function undo(){if(!hist.length||done||paused)return;rdo.push(cur());var h=hist.pop();val=h[0];nt=h[1];ci=h[2];hint=null;say("Dernière action annulée.");render()}
+function redo(){if(!rdo.length||done||paused)return;hist.push(cur());var h=rdo.pop();val=h[0];nt=h[1];ci=h[2];hint=null;say("Action rétablie.");render()}
+function setPause(p){if(done||!val)return;paused=p;$("#pauseov").hidden=!p;$("#pause").textContent=p?"Reprendre":"Pause";render()}
+
+/* ---------- interface ---------- */
+var pad="";for(var d=1;d<10;d++)pad+='<button data-d="'+d+'">'+d+"</button>";pad+='<button data-d="0" aria-label="Effacer">⌫</button>';$("#pad").innerHTML=pad;
+$("#pad").addEventListener("click",function(e){var b=e.target.closest("button");if(!b||b.disabled)return;var d=+b.dataset.d;
+if($("#dfirst").checked&&d>0){armed=armed===d?0:d;render();return}
+put(d)});
+$("#board").addEventListener("click",function(e){var b=e.target.closest(".c");if(!b||paused)return;sel=+b.dataset.i;hint=null;
+if(armed&&!giv[sel]&&!done){put(armed);return}
+render()});
+$("#new").onclick=newGame;$("#undo").onclick=undo;$("#redo").onclick=redo;$("#hint").onclick=doHint;$("#auto").onclick=autoNotes;
+$("#pause").onclick=function(){setPause(!paused)};$("#resume").onclick=function(){setPause(false)};
+$("#notes").onclick=function(){notesOn=!notesOn;render()};
+SETS.forEach(function(id){$("#"+id).onchange=function(){if(id==="dfirst")armed=0;saveSet();render()}});
+function tab(p){$("#play").hidden=!p;$("#learn").hidden=p;$("#tp").setAttribute("aria-pressed",p);$("#tl").setAttribute("aria-pressed",!p);if(!p){if(val&&!done&&!paused)persist();stats()}}
+$("#tp").onclick=function(){tab(true)};$("#tl").onclick=function(){tab(false)};
+$("#tropt").innerHTML=TECH.map(function(t){return '<option value="t'+t.k+'">'+t.n+'</option>'}).join("");
+$("#techs").innerHTML=TECH.map(function(t,i){return "<h2>"+(i+4)+". "+t.n+"</h2><p>"+t.d+"</p><p><button class=\"tr\" data-t=\""+t.k+"\">S’entraîner : "+t.n+"</button></p>"}).join("");
+Array.prototype.forEach.call(document.querySelectorAll(".tr"),function(b){b.onclick=function(){tab(true);$("#lvl").value="t"+b.dataset.t;newGame()}});
+document.addEventListener("visibilitychange",function(){if(document.hidden)persist()});
+window.addEventListener("pagehide",persist);
+document.addEventListener("keydown",function(e){if(e.target.tagName==="SELECT")return;
+var kk=e.key.toLowerCase();
+if((e.ctrlKey||e.metaKey)&&(kk==="y"||(e.shiftKey&&kk==="z"))){redo();e.preventDefault();return}
+if((e.ctrlKey||e.metaKey)&&kk==="z"){undo();e.preventDefault();return}
+if(e.key>="1"&&e.key<="9")put(+e.key);else if(e.key==="Backspace"||e.key==="Delete"||e.key==="0")put(0);
+else if(kk==="n"){notesOn=!notesOn;render()}
+else if(e.key.indexOf("Arrow")===0&&sel>=0&&!paused){var r=(sel/9)|0,c=sel%9;if(e.key==="ArrowUp")r=Math.max(0,r-1);if(e.key==="ArrowDown")r=Math.min(8,r+1);if(e.key==="ArrowLeft")c=Math.max(0,c-1);if(e.key==="ArrowRight")c=Math.min(8,c+1);sel=r*9+c;hint=null;render();e.preventDefault();var elx=document.querySelector('[data-i="'+sel+'"]');if(elx)elx.focus()}});
+if(!restore())newGame();
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+</script>
+</body>
+</html>
