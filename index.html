@@ -64,6 +64,12 @@ button:focus-visible,select:focus-visible,.c:focus-visible{outline:3px solid var
 label{display:flex;gap:8px;align-items:center;color:var(--mut);font-size:14px;min-height:28px}
 h2{font:700 18px Georgia,serif;margin:16px 0 4px}p{margin:4px 0}
 .card{background:var(--card);border-radius:10px;padding:4px 12px 10px;margin-bottom:10px}
+dialog{border:0;border-radius:14px;background:var(--card);color:var(--ink);width:calc(100% - 32px);max-width:380px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+#endT{margin:0 0 2px;font-size:22px}
+#endS{font:700 40px/1.1 Georgia,serif;color:var(--acc);margin:6px 0 0}#endSl{color:var(--mut);font-size:14px;margin:0 0 8px}
+.st{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:8px 0;font-size:15px}.st dt{color:var(--mut);white-space:nowrap}.st .full{grid-column:1/-1;text-align:left}.st dd.full{font-weight:500;margin-top:-4px}.st dd{margin:0;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.dbtn{display:flex;gap:8px;margin-top:14px}.dbtn button{flex:1}.pri{background:var(--acc);color:var(--bg);border-color:var(--acc)}
 .tr{min-height:36px;padding:4px 12px;font-size:14px;margin-top:4px}
 </style>
 </head>
@@ -106,12 +112,13 @@ h2{font:700 18px Georgia,serif;margin:16px 0 4px}p{margin:4px 0}
 <div class="card" id="stats"></div>
 </section>
 </main>
+<dialog id="end" aria-labelledby="endT"><h2 id="endT"></h2><p id="endS"></p><p id="endSl"></p><dl class="st" id="endB"></dl><div class="dbtn"><button id="endClose">Voir la grille</button><button id="endNew" class="pri">Nouvelle grille</button></div></dialog>
 <script>
 (function(){
 "use strict";
 var $=function(s){return document.querySelector(s)};
 var val,sol,giv,nt,ci=null,sel=-1,notesOn=false,hist=[],rdo=[],hint=null,secs=0,tmr=null,done=false,paused=false,armed=0;
-var lvlName="Facile",errors=0,hintsUsed=0,puzTier=1,train=null,trainHinted=false;
+var gameTechs={},lvlName="Facile",errors=0,hintsUsed=0,puzTier=1,train=null,trainHinted=false;
 var TECH=[
 {k:"align",n:"Alignement",f:alignS,d:"Dans une boîte, si un chiffre n’est possible que sur une seule ligne (ou colonne), retire-le du reste de cette ligne en dehors de la boîte. Dans l’autre sens : un chiffre confiné à une boîte dans une ligne est retiré du reste de la boîte."},
 {k:"pair",n:"Paire nue",f:function(C){return nakedS(2,C)},d:"Deux cases d’une même zone ont exactement les deux mêmes candidats, par exemple 3 et 7. Ces deux chiffres leur sont réservés : retire-les des autres cases de la zone."},
@@ -171,13 +178,13 @@ function say(t,cls){var m=$("#msg");m.textContent=t;m.className=cls||""}
 function load(){try{return JSON.parse(localStorage.getItem("sudoku-coach")||"{}")}catch(e){return {}}}
 function save(o){try{localStorage.setItem("sudoku-coach",JSON.stringify(o))}catch(e){}}
 function bump(k,f){var b=load();b.tech=b.tech||{};var t=b.tech[k]=b.tech[k]||{h:0,t:0,ta:0};t[f]=(t[f]||0)+1;save(b)}
-function persist(){if(!val||done)return;try{localStorage.setItem("sudoku-coach-game",JSON.stringify({sol:sol,val:val,giv:giv,nt:nt,ci:ci,hist:hist.slice(-40),secs:secs,errors:errors,hu:hintsUsed,lv:$("#lvl").value,ln:lvlName,pt:puzTier,tr:train,th:trainHinted,hn:hardName}))}catch(e){}}
+function persist(){if(!val||done)return;try{localStorage.setItem("sudoku-coach-game",JSON.stringify({sol:sol,val:val,giv:giv,nt:nt,ci:ci,hist:hist.slice(-40),secs:secs,errors:errors,hu:hintsUsed,lv:$("#lvl").value,ln:lvlName,pt:puzTier,tr:train,th:trainHinted,hn:hardName,gt:gameTechs}))}catch(e){}}
 function clearSave(){try{localStorage.removeItem("sudoku-coach-game")}catch(e){}}
 function okArr(x){return Array.isArray(x)&&x.length===81}
 function restore(){var g;try{g=JSON.parse(localStorage.getItem("sudoku-coach-game")||"null")}catch(e){g=null}
 if(!g||!okArr(g.sol)||!okArr(g.val)||!okArr(g.giv)||!okArr(g.nt))return false;
 sol=g.sol;val=g.val;giv=g.giv;nt=g.nt;ci=okArr(g.ci)?g.ci:null;hist=Array.isArray(g.hist)?g.hist:[];rdo=[];
-secs=+g.secs||0;errors=+g.errors||0;hintsUsed=+g.hu||0;lvlName=g.ln||"Facile";puzTier=g.pt==null?1:g.pt;train=g.tr||null;trainHinted=!!g.th;hardName=g.hn||"";
+secs=+g.secs||0;errors=+g.errors||0;hintsUsed=+g.hu||0;lvlName=g.ln||"Facile";puzTier=g.pt==null?1:g.pt;train=g.tr||null;trainHinted=!!g.th;hardName=g.hn||"";gameTechs=g.gt||{};
 if(g.lv&&$("#lvl").querySelector('option[value="'+g.lv+'"]'))$("#lvl").value=g.lv;
 sel=-1;hint=null;done=false;paused=false;armed=0;startTimer();showInfo();$("#timer").textContent=fmt(secs);
 say("Partie reprise : tu peux continuer où tu t’étais arrêté.");render();return true}
@@ -327,7 +334,7 @@ say(tr?"Recherche d’une grille pour cette technique (jusqu’à 8 s)…":v==="
 setTimeout(function(){var o,g=null;
 if(tr){g=genTrain(v.slice(1));if(!g){say("Aucune grille trouvée à temps pour cette technique. Relance « Nouvelle grille » pour réessayer.");return}}
 else o=v==="x"?makeHard():v==="e"?makeAdv(TIER.xywing,99,2000):v==="0"?makeAdv(TIER.hpair,TIER.kite,0):mk1(+v);
-armed=0;errors=0;hintsUsed=0;trainHinted=false;hist=[];rdo=[];hint=null;secs=0;done=false;paused=false;sel=-1;
+armed=0;errors=0;hintsUsed=0;gameTechs={};trainHinted=false;hist=[];rdo=[];hint=null;secs=0;done=false;paused=false;sel=-1;
 if(tr){sol=g.s;val=g.v.slice();giv=val.map(function(x){return x>0});nt=g.C.slice();ci=g.C.slice();
 train={key:v.slice(1),st:g.step};lvlName="Entraînement";puzTier=0}
 else{sol=o.s;val=o.p.slice();giv=val.map(function(x){return x>0});nt=val.map(function(){return 0});ci=null;train=null;
@@ -373,19 +380,28 @@ if(d===0){val[sel]=0;nt[sel]=0}
 else if(notesOn){var had=nt[sel]&(1<<d);nt[sel]^=1<<d;
 if(had&&$("#chk").checked&&sol[sel]===d)say("Attention : le "+d+" est la bonne réponse de cette case. Remets-le dans les notes.")}
 else{val[sel]=d;nt[sel]=0;peers(sel).forEach(function(j){nt[j]&=~(1<<d)});
-if(d!==sol[sel]){errors++;if($("#limit").checked&&errors>=3){done=true;clearInterval(tmr);clearSave();say("Trois erreurs : partie perdue. Lance une nouvelle grille pour réessayer.","lost");render();return}}
+if(d!==sol[sel]){errors++;if($("#limit").checked&&errors>=3){done=true;clearInterval(tmr);clearSave();say("Trois erreurs : partie perdue. Lance une nouvelle grille pour réessayer.","lost");showEnd("Partie perdue","","Trois erreurs, la limite est atteinte",[["Niveau",train?TN[train.key]:lvlName],["Temps",fmt(secs)],["Erreurs","3/3"],["Indices",String(hintsUsed)],["Indices demandés",techList(),1]]);render();return}}
 check()}
 checkTrain();render()}
+var HL={res:"Indice de secours",err:"Erreur signalée",nerr:"Note corrigée"};
+function techList(){var k=Object.keys(gameTechs);if(!k.length)return "aucun";return k.map(function(x){return (TN[x]||HL[x]||x)+(gameTechs[x]>1?" ×"+gameTechs[x]:"")}).join(", ")}
+function showEnd(t,big,bigl,rows){$("#endT").textContent=t;$("#endS").textContent=big||"";$("#endS").hidden=!big;$("#endSl").textContent=bigl||"";$("#endSl").hidden=!bigl;
+$("#endB").innerHTML=rows.map(function(r){var f=r[2]?' class="full"':"";return "<dt"+f+">"+r[0]+"</dt><dd"+f+">"+r[1]+"</dd>"}).join("");
+var d=$("#end");if(d.showModal){try{d.showModal()}catch(e){d.setAttribute("open","")}}else d.setAttribute("open","")}
+function closeEnd(){var d=$("#end");if(d.close)d.close();else d.removeAttribute("open")}
 function check(){if(!val.every(function(v,i){return v===sol[i]}))return;
 done=true;clearInterval(tmr);clearSave();
 if(train){say("Grille terminée. Lance une nouvelle grille pour t’entraîner encore.","win");return}
 var best=load(),k=lvlName,rec=!best[k]||secs<best[k],sc=score(),srec=best["s:"+k]==null||sc>best["s:"+k];
 if(rec)best[k]=secs;if(srec)best["s:"+k]=sc;save(best);
-say("Bravo ! Grille résolue en "+fmt(secs)+(rec?" (record)":"")+". Score de logique : "+sc+"/100 ("+hintsUsed+" indice"+(hintsUsed>1?"s":"")+", "+errors+" erreur"+(errors>1?"s":"")+"). Technique la plus avancée requise : "+TIERN[puzTier]+".","win");stats()}
+say("Bravo ! Grille résolue en "+fmt(secs)+(rec?" (record)":"")+". Score de logique : "+sc+"/100 ("+hintsUsed+" indice"+(hintsUsed>1?"s":"")+", "+errors+" erreur"+(errors>1?"s":"")+"). Technique la plus avancée requise : "+TIERN[puzTier]+".","win");stats();
+showEnd("Grille résolue !",sc+"/100","Score de logique"+(srec?" · meilleur score":""),[["Niveau",lvlName],["Temps",fmt(secs)+(rec?" · record":"")],["Meilleur temps",fmt(best[k])],["Meilleur score",best["s:"+k]+"/100"],["Indices",String(hintsUsed)],["Erreurs",String(errors)],["Technique requise",TIERN[puzTier],1],["Indices demandés",techList(),1]])}
 function checkTrain(){if(!train||done)return;
 if(train.st.elim.every(function(x){return !(nt[x[0]]&(1<<x[1]))})){
 done=true;clearInterval(tmr);clearSave();bump(train.key,"t");if(!trainHinted)bump(train.key,"ta");
-say("Bravo ! Technique trouvée ("+TN[train.key]+") "+(trainHinted?"avec indice":"sans indice")+" en "+fmt(secs)+" : "+train.st.res+". Lance une nouvelle grille pour continuer.","win");stats()}}
+say("Bravo ! Technique trouvée ("+TN[train.key]+") "+(trainHinted?"avec indice":"sans indice")+" en "+fmt(secs)+" : "+train.st.res+". Lance une nouvelle grille pour continuer.","win");stats();
+var tt=(load().tech||{})[train.key]||{t:0,ta:0};
+showEnd("Technique trouvée !","",TN[train.key],[["Temps",fmt(secs)],["Aide",trainHinted?"avec indice":"sans indice"],["Résultat",train.st.res],["Entraînements réussis",tt.t+" (dont "+tt.ta+" sans indice)"]])}}
 function stats(){var b=load(),h="<p><strong>Records</strong></p>",ks=["Facile","Moyen","Difficile","Très difficile","Expert","Légendaire"];
 ks.forEach(function(k){h+="<p>"+k+" : "+(b[k]?fmt(b[k]):"pas encore de record")+(b["s:"+k]!=null?" · meilleur score de logique "+b["s:"+k]+"/100":"")+"</p>"});
 h+="<p style=\"margin-top:10px\"><strong>Par technique</strong></p>";
@@ -412,7 +428,7 @@ if(train){h={t:"adv",cell:train.st.pat[0],st:train.st,C:hintC()};trainHinted=tru
 else h=findHint();
 if(!h){var bi=-1,bn=10;for(var q=0;q<81;q++)if(!val[q]){var nc=cands(val,q).length;if(nc<bn){bn=nc;bi=q}}
 if(bi<0)return;h={t:"res",cell:bi,d:sol[bi]}}
-hintsUsed++;if(h.t!=="err"&&h.t!=="res"&&h.t!=="nerr")bump(h.t==="adv"?(h.st.key||"align"):h.t,"h");
+hintsUsed++;var hk=h.t==="adv"?(h.st.key||"align"):h.t;gameTechs[hk]=(gameTechs[hk]||0)+1;if(h.t!=="err"&&h.t!=="res"&&h.t!=="nerr")bump(hk,"h");
 hint=h;sel=h.cell;
 if(h.t==="err"){hint.show="cell";say("Une erreur s’est glissée dans la grille : cette case est incorrecte. Appuie encore sur Indice pour l’effacer.")}
 else if(h.t==="adv"){hint.show="adv";say(h.st.txt+" Les candidats en rouge sont à retirer. Appuie encore sur Indice pour les retirer des notes.")}
@@ -441,7 +457,7 @@ put(d)});
 $("#board").addEventListener("click",function(e){var b=e.target.closest(".c");if(!b||paused)return;sel=+b.dataset.i;hint=null;
 if(armed&&!giv[sel]&&!done){put(armed);return}
 render()});
-$("#new").onclick=newGame;$("#undo").onclick=undo;$("#redo").onclick=redo;$("#hint").onclick=doHint;$("#auto").onclick=autoNotes;
+$("#new").onclick=newGame;$("#endClose").onclick=closeEnd;$("#endNew").onclick=function(){closeEnd();newGame()};$("#undo").onclick=undo;$("#redo").onclick=redo;$("#hint").onclick=doHint;$("#auto").onclick=autoNotes;
 $("#pause").onclick=function(){setPause(!paused)};$("#resume").onclick=function(){setPause(false)};
 $("#notes").onclick=function(){notesOn=!notesOn;render()};
 SETS.forEach(function(id){$("#"+id).onchange=function(){if(id==="dfirst")armed=0;saveSet();render()}});
